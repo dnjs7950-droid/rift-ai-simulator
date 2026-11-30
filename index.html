@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>리프트바운드 시뮬레이션</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2230;--mut:#667085;--line:#e3e6ec;--acc:#3b5bdb;--accfg:#fff;--good:#2b8a3e;--bad:#c92a2a;--bar:#dbe4ff}
+@media (prefers-color-scheme:dark){:root{--bg:#12141a;--card:#1b1f28;--fg:#e7e9ee;--mut:#9aa3b2;--line:#2b3140;--acc:#748ffc;--accfg:#0b0d12;--good:#69db7c;--bad:#ff8787;--bar:#2c3654}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 2px}
+.sub{color:var(--mut);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+select,input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:inherit;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.status{font-size:13px;color:var(--mut)}
+.status b.ok{color:var(--good)} .status b.err{color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.stat .k{font-size:12px;color:var(--mut)} .stat .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums} .stat .c{font-size:12px;color:var(--mut)}
+.prog{height:8px;background:var(--bar);border-radius:99px;overflow:hidden;margin:8px 0 4px}
+.prog>div{height:100%;width:0;background:var(--acc);transition:width .2s}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.tbl th,.tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.tbl th{color:var(--mut);font-weight:500}
+.scroll{max-height:360px;overflow:auto}
+.link{background:none;border:none;color:var(--acc);padding:0;cursor:pointer;font:inherit}
+pre{white-space:pre-wrap;word-break:break-all;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:60vh;overflow:auto}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--fg);width:min(900px,94vw);padding:14px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.note{font-size:12px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <h1>리프트바운드 시뮬레이션</h1>
+  <p class="sub">시뮬레이터(riftboundsimkr)의 규칙 엔진을 브라우저가 직접 불러오고, 우리가 만든 봇끼리 대전시킵니다. 시뮬레이터의 봇은 쓰지 않습니다.</p>
+
+  <div class="card">
+    <div class="status" id="engine">엔진: 불러오는 중…</div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div><label for="deckA">A 덱</label><select id="deckA"></select></div>
+      <div><label for="deckB">B 덱</label><select id="deckB"></select></div>
+      <div><label for="botA">A 봇</label><select id="botA"></select></div>
+      <div><label for="botB">B 봇</label><select id="botB"></select></div>
+      <div><label for="n">판 수</label><input id="n" type="number" min="1" max="5000" value="20"></div>
+      <div><label for="seed">시작 시드</label><input id="seed" type="number" min="1" value="1"></div>
+      <div><label for="par">동시 실행 (워커 수)</label><input id="par" type="number" min="1" max="32" value="4"></div>
+      <div><label for="file">덱 JSON 올리기</label><input id="file" type="file" accept=".json,application/json"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="pri" id="start" disabled>시작</button>
+      <button id="stop" disabled>중지</button>
+      <button id="save" disabled>결과 JSON 저장</button>
+      <span class="note" id="botdesc"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><b id="title">대기 중</b><span class="status" id="time"></span></div>
+    <div class="prog"><div id="bar"></div></div>
+    <div class="stats" style="margin-top:10px">
+      <div class="stat"><div class="k">A 승률</div><div class="v" id="sA">-</div><div class="c" id="cA">95% 구간 -</div></div>
+      <div class="stat"><div class="k">선공 승률</div><div class="v" id="sF">-</div><div class="c" id="cF">95% 구간 -</div></div>
+      <div class="stat"><div class="k">평균 턴</div><div class="v" id="sT">-</div><div class="c" id="cT"></div></div>
+      <div class="stat"><div class="k">완료 / 실패</div><div class="v" id="sN">-</div><div class="c" id="cN"></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <b>판별 결과</b> <span class="note">· 같은 덱·봇·시드면 같은 판이 그대로 재현됩니다. "기록"을 누르면 그 판을 다시 돌려 전체 진행 기록을 보여 줍니다.</span>
+    <div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>시드</th><th>승자</th><th>선공</th><th>점수</th><th>턴</th><th>시간</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+
+  <p class="note">승률은 우리 봇끼리의 결과이며 실제 메타 승률이 아닙니다. 덱 A안과 B안처럼 한 가지만 바꾼 비교에 쓰세요. 100판이면 95% 구간이 대략 ±10%p입니다.</p>
+</main>
+
+<dialog id="logdlg"><div class="row" style="justify-content:space-between"><b id="logtitle">진행 기록</b><button id="logclose">닫기</button></div><pre id="logtext">불러오는 중…</pre></dialog>
+
+<script>
+const BOTS = {
+  search: '탐색: 2턴 미리 두기 + 반응·대상·버림 탐색 (가장 강함, 판당 30초 안팎)',
+  greedy: '탐욕: 1수 미리 두기 (빠름)',
+  random: '무작위 (바닥선)',
+  search_nopick: '탐색 (반응·대상 탐색 끔)',
+  search_v1: '탐색 (버릴 카드 탐색 끔)',
+  search_scrap: '탐색 + 고철 더미는 버림용으로만',
+};
+const $ = id => document.getElementById(id);
+const uploaded = {};            // 올린 덱: id → 덱 객체
+let workers = [], results = [], running = false, total = 0, t0 = 0, timer = null;
+
+function ci(w, n) {
+  if (!n) return null;
+  const p = w / n, z = 1.96, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d;
+  return { p: 100 * p, lo: 100 * (c - h), hi: 100 * (c + h) };
+}
+const pct = x => x.toFixed(1) + '%';
+
+// 엔진 확인용 워커 하나로 덱 목록을 받고 엔진을 불러와 본다
+const probe = new Worker('worker.js');
+probe.onmessage = ({ data: m }) => {
+  if (m.type === 'decks') {
+    for (const sel of [$('deckA'), $('deckB')]) {
+      sel.innerHTML = m.decks.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+      sel.value = 'account-annie-tempo';
+    }
+  }
+  if (m.type === 'ready') { $('engine').innerHTML = `엔진: <b class="ok">준비됨</b>${m.version ? ' · 시뮬레이터 ' + m.version : ''} · 브라우저 코어 ${navigator.hardwareConcurrency || '?'}개`; $('start').disabled = false; probe.terminate(); }
+  if (m.type === 'error') { $('engine').innerHTML = `엔진: <b class="err">불러오기 실패</b> — ${m.message}. 시뮬레이터 사이트가 열리는지 확인하세요.`; }
+};
+probe.postMessage({ type: 'decks' });
+probe.postMessage({ type: 'probe' });
+
+for (const sel of [$('botA'), $('botB')]) sel.innerHTML = Object.keys(BOTS).map(k => `<option value="${k}">${k}</option>`).join('');
+const showDesc = () => { $('botdesc').textContent = `A: ${BOTS[$('botA').value]} / B: ${BOTS[$('botB').value]}`; };
+$('botA').onchange = $('botB').onchange = showDesc; showDesc();
+$('par').value = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
+
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d.main || !d.runes || !d.bfs || d.legendN == null || d.champN == null) throw new Error('main, runes, bfs, legendN, champN 이 필요합니다');
+    const id = 'upload:' + f.name; d.id = id; d.name = d.name || f.name; uploaded[id] = d;
+    for (const sel of [$('deckA'), $('deckB')]) sel.insertAdjacentHTML('afterbegin', `<option value="${id}">[올림] ${d.name}</option>`);
+    alert(`덱을 올렸습니다: ${d.name}. A/B 덱 목록 맨 위에 있습니다.`);
+  } catch (err) { alert('덱 파일을 읽지 못했습니다: ' + err.message); }
+};
+const deckArg = v => uploaded[v] || v;
+
+function render() {
+  const ok = results.filter(r => !r.error), N = ok.length;
+  $('bar').style.width = total ? (100 * results.length / total) + '%' : '0';
+  $('sN').textContent = `${results.length} / ${total}`; $('cN').textContent = `실패 ${results.length - N}`;
+  const a = ci(ok.filter(r => r.winner === 0).length, N), f = ci(ok.filter(r => r.winner === r.first).length, N);
+  $('sA').textContent = a ? pct(a.p) : '-'; $('cA').textContent = a ? `95% 구간 ${pct(a.lo)} ~ ${pct(a.hi)}` : '95% 구간 -';
+  $('sF').textContent = f ? pct(f.p) : '-'; $('cF').textContent = f ? `95% 구간 ${pct(f.lo)} ~ ${pct(f.hi)}` : '95% 구간 -';
+  $('sT').textContent = N ? (ok.reduce((s, r) => s + r.turns, 0) / N).toFixed(1) : '-';
+  const sec = (Date.now() - t0) / 1000, eta = results.length ? sec / results.length * (total - results.length) : 0;
+  $('time').textContent = running ? `경과 ${Math.round(sec)}초 · 남은 시간 약 ${Math.round(eta)}초` : (results.length ? `${Math.round(sec)}초 걸림` : '');
+}
+function addRow(r) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = r.error ? `<td>${r.seed}</td><td colspan="5">오류: ${r.error}</td><td></td>`
+    : `<td>${r.seed}</td><td>${'AB'[r.winner]}</td><td>${'AB'[r.first]}</td><td>${r.points.join(' : ')}</td><td>${r.turns}</td><td>${(r.ms / 1000).toFixed(0)}초</td><td><button class="link">기록</button></td>`;
+  const btn = tr.querySelector('button'); if (btn) btn.onclick = () => showLog(r.seed);
+  $('rows').prepend(tr);
+}
+function cfg() { return { a: deckArg($('deckA').value), b: deckArg($('deckB').value), pa: $('botA').value, pb: $('botB').value }; }
+
+$('start').onclick = () => {
+  const n = Math.max(1, +$('n').value || 1), s0 = Math.max(1, +$('seed').value || 1), par = Math.max(1, Math.min(n, +$('par').value || 1));
+  results = []; total = n; $('rows').innerHTML = ''; running = true; t0 = Date.now();
+  $('title').textContent = `A ${$('deckA').selectedOptions[0].text} (${$('botA').value}) vs B ${$('deckB').selectedOptions[0].text} (${$('botB').value})`;
+  $('start').disabled = true; $('stop').disabled = false; $('save').disabled = true;
+  const c = cfg(); let done = 0;
+  workers = [...Array(par)].map((_, k) => {
+    const w = new Worker('worker.js');
+    const from = s0 + Math.floor(n * k / par), to = s0 + Math.floor(n * (k + 1) / par);
+    w.onmessage = ({ data: m }) => {
+      if (m.type === 'game') { results.push(m.r); addRow(m.r); render(); }
+      if (m.type === 'error') { results.push({ seed: '-', error: m.message }); addRow({ seed: '-', error: m.message }); }
+      if (m.type === 'done' || m.type === 'error') { w.terminate(); if (++done === par) finish(); }
+    };
+    w.postMessage({ type: 'run', ...c, from, to });
+    return w;
+  });
+  timer = setInterval(render, 1000); render();
+};
+function finish() { running = false; clearInterval(timer); render(); $('start').disabled = false; $('stop').disabled = true; $('save').disabled = !results.length; }
+$('stop').onclick = () => { workers.forEach(w => w.terminate()); workers = []; total = results.length; finish(); };
+$('save').onclick = () => {
+  const blob = new Blob([JSON.stringify({ config: { ...cfg(), a: $('deckA').value, b: $('deckB').value }, results }, null, 0)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `rbsim-${Date.now()}.json`; a.click();
+};
+
+function showLog(seed) {
+  $('logtitle').textContent = `시드 ${seed} 진행 기록`; $('logtext').textContent = '다시 돌리는 중…'; $('logdlg').showModal();
+  const w = new Worker('worker.js');
+  w.onmessage = ({ data: m }) => {
+    if (m.type === 'log') { const r = m.r; $('logtext').textContent = r.error ? '오류: ' + r.error : r.logs.join('\n') + `\n\n승자 ${'AB'[r.winner]} · ${r.points.join(':')} · ${r.turns}턴`; w.terminate(); }
+    if (m.type === 'error') { $('logtext').textContent = '오류: ' + m.message; w.terminate(); }
+  };
+  w.postMessage({ type: 'log', ...cfg(), from: seed, to: seed + 1 });
+}
+$('logclose').onclick = () => $('logdlg').close();
+</script>
+</body>
+</html>
