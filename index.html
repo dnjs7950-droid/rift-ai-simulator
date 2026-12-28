@@ -112,7 +112,7 @@ probe.onmessage = ({ data: m }) => {
   if (m.type === 'decks') {
     for (const sel of [$('deckA'), $('deckB')]) {
       sel.innerHTML = m.decks.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
-      sel.value = 'account-annie-tempo';
+      sel.value = 'annie-sfd';
     }
   }
   if (m.type === 'ready') { $('engine').innerHTML = `엔진: <b class="ok">준비됨</b>${m.version ? ' · 시뮬레이터 ' + m.version : ''} · 브라우저 코어 ${navigator.hardwareConcurrency || '?'}개`; $('start').disabled = false; probe.terminate(); }
