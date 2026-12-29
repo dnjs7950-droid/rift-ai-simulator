@@ -88,12 +88,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <script>
 const BOTS = {
-  search: '탐색: 2턴 미리 두기 + 반응·대상·버림 탐색 (가장 강함, 판당 30초 안팎)',
-  greedy: '탐욕: 1수 미리 두기 (빠름)',
+  nnsearch: '신경망 + 탐색: 사람 플레이와 자기 대전으로 배운 봇이 상대 턴 전까지 미리 둬 보고 고름 (가장 강함)',
+  nn: '신경망: 배운 대로 바로 두는 봇 (빠름)',
+  search: '예전 탐색: 2턴 미리 두기 + 반응·대상·버림 탐색 (느림)',
+  greedy: '예전 탐욕: 1수 미리 두기 (빠름)',
   random: '무작위 (바닥선)',
-  search_nopick: '탐색 (반응·대상 탐색 끔)',
-  search_v1: '탐색 (버릴 카드 탐색 끔)',
-  search_scrap: '탐색 + 고철 더미는 버림용으로만',
+  search_nopick: '예전 탐색 (반응·대상 탐색 끔)',
+  search_v1: '예전 탐색 (버릴 카드 탐색 끔)',
+  search_scrap: '예전 탐색 + 고철 더미는 버림용으로만',
 };
 const $ = id => document.getElementById(id);
 const uploaded = {};            // 올린 덱: id → 덱 객체
